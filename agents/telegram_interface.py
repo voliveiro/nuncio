@@ -272,9 +272,17 @@ def run_nuncio_turn(user_input: str, chat_id: int) -> str:
             conversation_history.append({"role": "assistant", "content": serialized})
             conversation_history.append({"role": "user", "content": tool_results})
 
+        elif response.stop_reason == "pause_turn":
+            # Server tool (web_search) paused mid-turn — send content back to let it continue
+            conversation_history.append({
+                "role": "assistant",
+                "content": [b.model_dump(exclude_none=True) for b in response.content],
+            })
+
         else:
-            # end_turn — extract reply, save, return
-            reply = next((b.text for b in response.content if b.type == "text"), "")
+            # end_turn — extract reply, save, return. Server tools like web_search put
+            # their results between text blocks, so join every text block, not just the first.
+            reply = "\n\n".join(b.text for b in response.content if b.type == "text" and b.text.strip())
             if reply:
                 conversation_history.append({
                     "role": "assistant",

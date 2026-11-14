@@ -1971,8 +1971,17 @@ if __name__ == "__main__":
                         "content": tool_results
                     })
 
+                elif response.stop_reason == "pause_turn":
+                    # Server tool (web_search) paused mid-turn — send content back to let it continue
+                    conversation_history.append({
+                        "role": "assistant",
+                        "content": [b.model_dump(exclude_none=True) for b in response.content]
+                    })
+
                 else:
-                    reply = next((b.text for b in response.content if b.type == "text"), "")
+                    # Server tools like web_search put their results between text blocks,
+                    # so join every text block, not just the first.
+                    reply = "\n\n".join(b.text for b in response.content if b.type == "text" and b.text.strip())
                     if reply.strip():
                         conversation_history.append({
                             "role": "assistant",
